@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: voltloop
+    runtime: node
+    plan: free
+    region: singapore # pick the region closest to both players
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /healthz

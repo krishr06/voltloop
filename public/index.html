@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Voltloop</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 3 28 28 16 22 4 28z' fill='%23ffb238'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="arena" aria-label="Voltloop arena"></canvas>
+
+<div id="hud" hidden>
+  <ol id="scores"></ol>
+  <div id="clock">3:00</div>
+  <canvas id="map" aria-hidden="true"></canvas>
+  <div id="feed" aria-live="polite"></div>
+</div>
+<div id="notice" hidden></div>
+
+<main id="home" class="screen">
+  <h1>Voltloop</h1>
+  <p class="lead">Run a live wire out, loop it home, and power up everything inside.</p>
+  <form id="form">
+    <label for="name">Your name</label>
+    <input id="name" maxlength="14" autocomplete="nickname">
+    <button type="button" id="create" class="main">Create a room</button>
+    <label for="code">Or enter a room code</label>
+    <div class="row">
+      <input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <button type="submit">Join</button>
+    </div>
+  </form>
+  <p id="error" role="alert"></p>
+</main>
+
+<main id="lobby" class="screen" hidden>
+  <h2 id="lobbyTitle">Room code</h2>
+  <div id="bigCode"></div>
+  <button type="button" id="copy">Copy invite link</button>
+  <ul id="roster"></ul>
+  <button type="button" id="start" class="main">Start round</button>
+  <p id="waiting"></p>
+  <p class="help">Steer with arrow keys, WASD or swipes. Don't let anyone touch your wire, and don't cross it yourself.</p>
+  <button type="button" id="leave" class="quiet">Leave room</button>
+</main>
+<script src="client.js"></script>
+</body>
+</html>
