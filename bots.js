@@ -8,11 +8,13 @@ const LEVELS = {
 const between = ([a, b]) => a + Math.random() * (b - a);
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
-// Deal levels like shuffled cards, so any group of bots is a mix.
+// Easy and medium share the seats evenly. One hard bot joins from 5 bots up,
+// so there are always more easy and more medium bots than hard ones.
 export function dealLevels(n) {
-  const out = [];
-  while (out.length < n) out.push(...Object.keys(LEVELS).map((l) => [Math.random(), l]).sort((a, b) => a[0] - b[0]).map((x) => x[1]));
-  return out.slice(0, n);
+  const hard = n >= 5 ? 1 : 0;
+  const pair = Math.random() < 0.5 ? ['easy', 'medium'] : ['medium', 'easy'];
+  const levels = Array.from({ length: n }, (_, i) => (i < hard ? 'hard' : pair[i % 2]));
+  return levels.map((l) => [Math.random(), l]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
 }
 
 export function think(game, p) {

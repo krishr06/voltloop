@@ -6,8 +6,8 @@ import { think } from './bots.js';
 export const TICK_MS = 50;
 const COUNTDOWN = 3000 / TICK_MS;
 export const RULES = { ownWireKnocksOut: false }; // true: touching your own wire knocks you out
-const SPEED = 1.0625; // cells per move; a glider on the edge gets two moves per tick
-const TURN = 0.3125; // radians per move
+const SPEED = 0.85; // cells per move; a glider on the edge gets two moves per tick
+const TURN = 0.25; // radians per move
 const TOUCH = 0.9; // how close to a wire counts as touching it
 const FRESH = 3; // length of wire right behind a glider that it can't touch
 const CRASH = 2; // head-to-head distance
@@ -207,12 +207,14 @@ export class Game {
     }
   }
 
-  // A round ends when one player is left, or one player owns the whole map.
+  // Last one standing wins. Taking 100% of the map gets there too, because
+  // rivals with no land left are knocked out. Alone, 100% is the only goal.
   checkEnd() {
-    const live = this.living(), counts = this.counts();
-    const full = live.find((p) => counts[p.id] === this.map.area);
-    if (full) this.finish(full.id);
-    else if (live.length <= (this.solo ? 0 : 1)) this.finish(live[0]?.id ?? 0);
+    const live = this.living();
+    const done = this.solo
+      ? !live.length || this.counts()[live[0].id] === this.map.area
+      : live.length <= 1;
+    if (done) this.finish(live[0]?.id ?? 0);
   }
 
   finish(winner = 0) {

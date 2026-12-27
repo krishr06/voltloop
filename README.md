@@ -3,9 +3,9 @@
 A land-grabbing arena game for up to 5 friends and 6 bots. Leave your zone, draw a loop, get home, and keep everything inside.
 
 - Touch a rival's wire and they are out for the round. Crossing your own is safe (`RULES` in `game.js` can change that).
-- The round ends when one player is left or one player owns 100% of the map.
+- The last one standing wins. Players who lose all their land are out, so taking 100% of the map wins too.
 - Riding the edge of the map doubles your speed.
-- The host picks one of three maps (or random) and how many bots to add. Bot levels are a random mix of easy, medium and hard.
+- The host picks one of three maps (or random) and how many bots to add. Bots are easy and medium, plus one hard bot when there are 5 or more.
 
 ## Run locally
 

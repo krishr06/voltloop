@@ -116,9 +116,14 @@ test('riding the edge doubles speed', () => {
   assert.ok(edge / open > 1.8 && edge / open < 2.3, String(edge / open));
 });
 
-test('bot levels are always a mix', () => {
-  assert.equal(new Set(dealLevels(3)).size, 3);
-  assert.equal(dealLevels(5).length, 5);
+test('easy and medium bots always outnumber hard ones', () => {
+  for (let n = 0; n <= 6; n++) for (let i = 0; i < 50; i++) {
+    const levels = dealLevels(n), count = (l) => levels.filter((x) => x === l).length;
+    assert.equal(levels.length, n);
+    assert.equal(count('hard'), n >= 5 ? 1 : 0);
+    assert.ok(Math.abs(count('easy') - count('medium')) <= 1);
+    if (n >= 5) assert.ok(count('easy') > 1 && count('medium') > 1);
+  }
 });
 
 test('with the strict rule, weaving is still safe', (t) => {
@@ -127,4 +132,13 @@ test('with the strict rule, weaving is still safe', (t) => {
   const g = setup([30, 64, EAST]);
   for (let i = 0; i < 60; i++) go(g, 1, i % 12 < 6 ? 1.2 : -1.2, 1);
   assert.equal(g.players.get(1).alive, true);
+});
+
+test('taking the whole map knocks out every rival, leaving one standing', () => {
+  const g = setup([64, 64, EAST], [40, 50, EAST], [40, 80, EAST]);
+  g.own.set(g.map.arena); // arena cells are 1, which is also player 1's id
+  g.step();
+  assert.deepEqual(g.living().map((p) => p.id), [1]);
+  assert.equal(g.phase, 'over');
+  assert.equal(g.winner, 1);
 });

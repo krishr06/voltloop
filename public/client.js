@@ -150,7 +150,7 @@ function screens() {
 }
 
 function buildSetup(maxBots) {
-  $('bots').replaceChildren(...Array.from({ length: maxBots + 1 }, (_, i) => new Option(i ? `${i} (random mix of easy, medium, hard)` : 'No bots', i)));
+  $('bots').replaceChildren(...Array.from({ length: maxBots + 1 }, (_, i) => new Option(i ? `${i} (${i < 5 ? 'easy and medium' : 'easy, medium and 1 hard'})` : 'No bots', i)));
   $('maps').replaceChildren(...[-1, ...maps.keys()].map((i) => {
     const b = document.createElement('button');
     b.type = 'button';
