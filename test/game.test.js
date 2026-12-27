@@ -1,66 +1,130 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Game, RESPAWN_TICKS } from '../game.js';
+import { Game, RULES } from '../game.js';
+import { MAPS, SIZE } from '../maps.js';
+import { dealLevels } from '../bots.js';
 
+const EAST = 0, SOUTH = Math.PI / 2, WEST = Math.PI, NORTH = -Math.PI / 2;
 function setup(...spots) {
-  const g = new Game(20);
-  spots.forEach(([x, y, dir], i) => {
-    const p = g.addPlayer(i + 1);
-    g.place(p, x, y);
-    p.dir = dir;
-  });
+  const g = new Game();
+  spots.forEach(([x, y, angle], i) => g.place(g.addPlayer(i + 1), x, y, angle));
   g.phase = 'playing';
-  g.ticksLeft = 9999;
+  g.solo = spots.length === 1;
+  g.knockouts = 0;
   return g;
 }
-const go = (g, id, dir, steps) => { g.steer(id, dir); for (let i = 0; i < steps; i++) g.step(); };
+const go = (g, id, aim, steps) => { g.steer(id, aim); for (let i = 0; i < steps; i++) g.step(); };
 
-test('closing a loop claims the trail and the inside', () => {
-  const g = setup([5, 5, 1]);
-  go(g, 1, 1, 5); go(g, 1, 2, 5); go(g, 1, 3, 5); go(g, 1, 0, 5);
-  assert.equal(g.own[8 * 20 + 8], 1);
-  assert.equal(g.players.get(1).trail.length, 0);
-  assert.ok(g.trail.every((c) => c === 0));
-  assert.ok(g.players.get(1).alive);
+test('closing a loop claims the wire and the inside', () => {
+  const g = setup([50, 50, EAST]);
+  go(g, 1, EAST, 20); go(g, 1, SOUTH, 20); go(g, 1, WEST, 20); go(g, 1, NORTH, 24);
+  const p = g.players.get(1);
+  assert.ok(p.alive);
+  assert.equal(p.trail.length, 0);
+  assert.equal(g.own[60 * SIZE + 60], 1);
 });
 
-test('crossing your own trail knocks you out, then you respawn', () => {
-  const g = setup([5, 5, 1]);
-  go(g, 1, 1, 6); go(g, 1, 2, 2); go(g, 1, 3, 2); go(g, 1, 0, 2);
+test('with the strict rule, touching your own wire ends a solo round', (t) => {
+  RULES.ownWireKnocksOut = true;
+  t.after(() => { RULES.ownWireKnocksOut = false; });
+  const g = setup([50, 50, EAST]);
+  go(g, 1, EAST, 30); go(g, 1, SOUTH, 10); go(g, 1, WEST, 10);
+  assert.ok(g.players.get(1).alive);
+  go(g, 1, NORTH, 14);
   const p = g.players.get(1);
   assert.equal(p.alive, false);
   assert.equal(p.kills, 0);
   assert.equal(g.counts()[1], 0);
-  for (let i = 0; i < RESPAWN_TICKS; i++) g.step();
-  assert.equal(p.alive, true);
-  assert.equal(g.counts()[1], 9);
+  assert.equal(g.phase, 'over');
+  assert.equal(g.winner, 0);
 });
 
-test('cutting a rival trail scores a knockout', () => {
-  const g = setup([3, 10, 1], [8, 4, 2]);
-  for (let i = 0; i < 6; i++) g.step();
+test('crossing your own wire is safe by default', () => {
+  const g = setup([64, 64, EAST]);
+  const p = g.players.get(1);
+  go(g, 1, EAST, 14);
+  let touched = false;
+  for (let i = 0; i < 40; i++) { go(g, 1, p.angle + 1, 1); touched ||= g.touches(p, p); }
+  assert.ok(touched);
+  assert.ok(p.alive);
+});
+
+test('cutting a rival wire scores a knockout', () => {
+  const g = setup([40, 64, EAST], [55, 45, SOUTH]);
+  for (let i = 0; i < 30; i++) g.step();
   assert.equal(g.players.get(1).alive, false);
   assert.equal(g.players.get(2).alive, true);
   assert.equal(g.players.get(2).kills, 1);
+  assert.equal(g.phase, 'over'); // one player left
+  assert.equal(g.winner, 2);
 });
 
 test('head-on in the open knocks out both', () => {
-  const g = setup([4, 10, 1], [14, 10, 3]);
-  for (let i = 0; i < 5; i++) g.step();
+  const g = setup([40, 64, EAST], [80, 64, WEST]);
+  for (let i = 0; i < 30; i++) g.step();
   assert.equal(g.players.get(1).alive, false);
   assert.equal(g.players.get(2).alive, false);
 });
 
-test('the wall stops a player without knocking them out', () => {
-  const g = setup([15, 10, 1]);
-  for (let i = 0; i < 12; i++) g.step();
-  assert.equal(g.players.get(1).x, 19);
-  assert.equal(g.players.get(1).alive, true);
+test('the edge holds a player in without knocking them out', () => {
+  const g = setup([95, 64, EAST]);
+  for (let i = 0; i < 60; i++) g.step();
+  const p = g.players.get(1);
+  assert.ok(p.alive);
+  assert.ok(p.x - 64 <= MAPS[0].rim(0));
 });
 
-test('reversing into your own trail is ignored', () => {
-  const g = setup([5, 5, 1]);
-  go(g, 1, 1, 4); go(g, 1, 3, 1);
-  assert.equal(g.players.get(1).x, 10);
+test('a round continues while two players are left', () => {
+  const g = setup([40, 64, EAST], [55, 45, SOUTH], [40, 90, WEST]);
+  for (let i = 0; i < 26; i++) g.step();
+  assert.equal(g.living().length, 2);
+  assert.equal(g.phase, 'playing');
+});
+
+test('owning every cell ends the round, on every map', () => {
+  MAPS.forEach((map, i) => {
+    const g = new Game(i);
+    const p = g.addPlayer(1);
+    g.place(p, 64, 64, 0);
+    g.phase = 'playing';
+    g.solo = true;
+    g.step();
+    assert.equal(g.phase, 'playing');
+    // Fly the whole rim in one loop, starting and ending at a spoke of home land.
+    for (let x = 64; x < 64 + map.rim(0) - 1; x++) g.disk(x, 64.5, 1.5, (c) => { if (map.arena[c]) g.own[c] = 1; });
+    g.fillStrip();
+    p.x = 64 + map.rim(0) - 2; p.y = 64;
+    for (let n = 0; n < 2500 && g.phase === 'playing'; n++) {
+      const a = Math.atan2(p.y - 64, p.x - 64);
+      g.steer(1, a + 0.7);
+      g.step();
+    }
+    assert.equal(g.counts()[1], map.area, map.name);
+    assert.equal(g.winner, 1);
+  });
+});
+
+test('riding the edge doubles speed', () => {
+  const g = setup([64, 64, EAST]);
+  const p = g.players.get(1);
+  const travel = () => { const x = p.x, y = p.y; g.step(); return Math.hypot(p.x - x, p.y - y); };
+  const open = travel();
+  for (let i = 0; i < 80; i++) g.step();
+  let edge = 0;
+  for (let i = 0; i < 20; i++) { g.steer(1, Math.atan2(p.y - 64, p.x - 64) + 1.45); edge = travel(); }
+  assert.ok(p.boost);
+  assert.ok(edge / open > 1.8 && edge / open < 2.3, String(edge / open));
+});
+
+test('bot levels are always a mix', () => {
+  assert.equal(new Set(dealLevels(3)).size, 3);
+  assert.equal(dealLevels(5).length, 5);
+});
+
+test('with the strict rule, weaving is still safe', (t) => {
+  RULES.ownWireKnocksOut = true;
+  t.after(() => { RULES.ownWireKnocksOut = false; });
+  const g = setup([30, 64, EAST]);
+  for (let i = 0; i < 60; i++) go(g, 1, i % 12 < 6 ? 1.2 : -1.2, 1);
   assert.equal(g.players.get(1).alive, true);
 });

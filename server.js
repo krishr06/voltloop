@@ -3,9 +3,14 @@ import { readFileSync } from 'node:fs';
 import { randomInt, randomUUID } from 'node:crypto';
 import { WebSocketServer } from 'ws';
 import { Game, TICK_MS } from './game.js';
+import { MAPS, SIZE } from './maps.js';
+import { dealLevels } from './bots.js';
 
 const MAX_PLAYERS = 5;
 const REJOIN_MS = 20_000;
+const MAX_BOTS = 6;
+const BOT_NAMES = ['Ohm', 'Fizz', 'Diode', 'Watt', 'Relay', 'Zap'];
+const MAP_LIST = MAPS.map((m) => ({ name: m.name, rim: m.outline }));
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ'; // no I, L or O: easy to misread
 
 const load = (name, type) => ({ type, body: readFileSync(new URL(`./public/${name}`, import.meta.url)) });
@@ -31,6 +36,8 @@ class Room {
     this.game = new Game();
     this.members = new Map(); // player id -> { id, name, token, ws, dropTimer }
     this.host = 0;
+    this.bots = []; // { id, name, level }, dealt when a round starts
+    this.setup = { bots: 0, map: -1 }; // map -1 picks one at random
     this.sent = this.game.own.slice();
     this.timer = setInterval(() => this.tick(), TICK_MS);
   }
@@ -42,15 +49,19 @@ class Room {
 
   sendRoster() {
     this.broadcast({
-      t: 'room', code: this.code, phase: this.game.phase, host: this.host,
-      players: [...this.members.values()].map((m) => ({ id: m.id, name: m.name, online: !!m.ws })),
+      t: 'room', code: this.code, phase: this.game.phase, host: this.host, setup: this.setup,
+      winner: this.game.winner,
+      players: [
+        ...[...this.members.values()].map((m) => ({ id: m.id, name: m.name, online: !!m.ws })),
+        ...this.bots.map((b) => ({ ...b, online: true })),
+      ],
     });
   }
 
   full() {
     const g = this.game;
     return {
-      t: 'full', size: g.size, tick: TICK_MS, own: [...g.own],
+      t: 'full', size: SIZE, tick: TICK_MS, map: g.mapIndex, area: g.map.area, own: [...g.own],
       trails: [...g.players.values()].map((p) => [p.id, p.trail]), s: this.state(),
     };
   }
@@ -60,7 +71,7 @@ class Room {
     return {
       phase: g.phase, left: g.ticksLeft * TICK_MS,
       p: [...g.players.values()].map((p) =>
-        [p.id, p.x, p.y, p.dir, p.alive ? 1 : 0, p.kills, p.trail.length, p.trail.at(-1) ?? -1]),
+        [p.id, +p.x.toFixed(2), +p.y.toFixed(2), +p.angle.toFixed(2), p.alive ? (p.boost ? 2 : 1) : 0, p.kills, p.trail.length, p.fresh, p.best, p.out]),
     };
   }
 
@@ -71,7 +82,7 @@ class Room {
     if (old && old !== ws) { old.member = null; old.close(4001, 'replaced'); }
     ws.room = this;
     ws.member = member;
-    send(ws, { t: 'you', id: member.id, token: member.token, code: this.code });
+    send(ws, { t: 'you', id: member.id, token: member.token, code: this.code, maps: MAP_LIST, maxBots: MAX_BOTS });
     this.sendRoster();
     send(ws, this.full());
   }
@@ -108,11 +119,28 @@ class Room {
     this.sendRoster();
   }
 
+  configure({ bots, map }) {
+    if (Number.isInteger(bots) && bots >= 0 && bots <= MAX_BOTS) this.setup.bots = bots;
+    if (Number.isInteger(map) && map >= -1 && map < MAPS.length) this.setup.map = map;
+    this.sendRoster();
+  }
+
   start() {
-    this.game.start();
+    for (const b of this.bots) this.game.removePlayer(b.id);
+    this.bots = dealLevels(this.setup.bots).map((level, i) => ({ id: MAX_PLAYERS + 1 + i, name: BOT_NAMES[i], level }));
+    for (const b of this.bots) this.game.addPlayer(b.id, b.level);
+    this.game.start(this.setup.map < 0 ? randomInt(MAPS.length) : this.setup.map);
     this.sent = this.game.own.slice();
     this.sendRoster();
     this.broadcast(this.full());
+  }
+
+  // With every person out, the host can skip the rest of a bots-only fight.
+  endEarly() {
+    if (this.game.phase !== 'playing' || this.game.living().some((p) => !p.bot)) return;
+    this.game.finish();
+    this.broadcast({ t: 's', s: this.state(), o: [], ev: [] });
+    this.sendRoster();
   }
 
   tick() {
@@ -140,8 +168,11 @@ function handle(ws, m) {
   if (!m || typeof m !== 'object') return;
   const { room, member } = ws;
   if (member) {
-    if (m.t === 'd') room.game.steer(member.id, m.d);
-    else if (m.t === 'start' && room.host === member.id && ['lobby', 'over'].includes(room.game.phase)) room.start();
+    if (m.t === 'a') room.game.steer(member.id, m.a);
+    else if (room.host === member.id && ['lobby', 'over'].includes(room.game.phase) && ['start', 'setup'].includes(m.t)) {
+      if (m.t === 'start') room.start();
+      else room.configure(m);
+    } else if (m.t === 'end' && room.host === member.id) room.endEarly();
     else if (m.t === 'leave') { ws.member = null; ws.room = null; room.remove(member); }
     return;
   }

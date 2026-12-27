@@ -1,6 +1,11 @@
 # Voltloop
 
-A land-grabbing arena game for 2 to 5 friends. Leave your zone, draw a loop, get home, and keep everything inside. Rounds last 3 minutes.
+A land-grabbing arena game for up to 5 friends and 6 bots. Leave your zone, draw a loop, get home, and keep everything inside.
+
+- Touch a rival's wire and they are out for the round. Crossing your own is safe (`RULES` in `game.js` can change that).
+- The round ends when one player is left or one player owns 100% of the map.
+- Riding the edge of the map doubles your speed.
+- The host picks one of three maps (or random) and how many bots to add. Bot levels are a random mix of easy, medium and hard.
 
 ## Run locally
 

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Voltloop</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 3 28 28 16 22 4 28z' fill='%23ffb238'/></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 3 28 28 16 22 4 28z' fill='%23f28c0f'/></svg>">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -12,7 +12,8 @@
 
 <div id="hud" hidden>
   <ol id="scores"></ol>
-  <div id="clock">3:00</div>
+  <div id="clock"></div>
+  <button type="button" id="end" hidden>End round</button>
   <canvas id="map" aria-hidden="true"></canvas>
   <div id="feed" aria-live="polite"></div>
 </div>
@@ -39,9 +40,15 @@
   <div id="bigCode"></div>
   <button type="button" id="copy">Copy invite link</button>
   <ul id="roster"></ul>
+  <div id="setup">
+    <span class="label" id="mapLabel">Map</span>
+    <div id="maps" role="group" aria-labelledby="mapLabel"></div>
+    <label for="bots">Bots</label>
+    <select id="bots"></select>
+  </div>
   <button type="button" id="start" class="main">Start round</button>
   <p id="waiting"></p>
-  <p class="help">Steer with arrow keys, WASD or swipes. Don't let anyone touch your wire, and don't cross it yourself.</p>
+  <p class="help">Steer with the mouse, arrow keys or WASD. On a phone, drag anywhere. If a rival touches your wire, you're out for the round. Crossing your own is safe. Ride the edge of the map for double speed. Last one flying wins, or the first to own the whole map.</p>
   <button type="button" id="leave" class="quiet">Leave room</button>
 </main>
 <script src="client.js"></script>
